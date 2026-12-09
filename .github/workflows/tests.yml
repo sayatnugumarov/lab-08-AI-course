@@ -23,5 +23,5 @@ jobs:
         run: python -m pytest -v
       - name: Smoke-test the command line from the repository root
         run: |
-          python -m shoplearn train --fee 200 --days 300 --seed 0 --out ci.json
-          python -m shoplearn evaluate ci.json
+          python -m shoplearn train --fee 200 --days 300 --seed 0 --out ci.ckpt
+          python -m shoplearn evaluate ci.ckpt
