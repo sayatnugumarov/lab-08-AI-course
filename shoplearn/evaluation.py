@@ -51,3 +51,20 @@ def evaluate(learner: Learner) -> dict[str, Any]:
         "epsilon": settings["epsilon"],
         "gamma": GAMMA,
     }
+
+
+def compare(fee: int, days: int, n_seeds: int) -> dict[str, Any]:
+    """The three routes of Lab 07 on the shop with this fee, over seeds ``0 .. n_seeds - 1``.
+
+    Q-learning gets ``days`` days per seed; the sweep keeps its default number of episodes.
+    Each route's entry is its ``Comparison.rows()`` dict without the wall-clock time, so the
+    same command always prints the same text.
+    """
+    params = core.ShopParams(order_fixed_cost=fee)
+    result = core.compare_strategies(params, GAMMA, backup=bellman_backup,
+                                     choose_action=epsilon_greedy, update=q_update,
+                                     q_steps=days, seeds=tuple(range(n_seeds)))
+    routes = [{key: value for key, value in row.items() if key != "seconds_per_run"}
+              for row in result.rows()]
+    return {"fee": fee, "days": days, "n_seeds": n_seeds, "optimum": result.optimum,
+            "routes": routes}

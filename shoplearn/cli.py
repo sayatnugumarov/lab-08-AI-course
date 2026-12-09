@@ -109,6 +109,21 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def at_least_two(text: str) -> int:
+    """An integer >= 2 (``--n-seeds``: one seed shows no spread)."""
+    value = _integer(text)
+    if value < 2:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 2, got {text!r}")
+    return value
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Print one JSON object comparing the three routes of Lab 07."""
+    report = evaluation.compare(args.fee, args.days, args.n_seeds)
+    print(json.dumps(report, allow_nan=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The parser of all three commands."""
     parser = argparse.ArgumentParser(
@@ -138,6 +153,16 @@ def build_parser() -> argparse.ArgumentParser:
                                    help="score the greedy policy of a checkpoint (prints JSON)")
     evaluate.add_argument("file", metavar="FILE", help="checkpoint written by train")
     evaluate.set_defaults(handler=cmd_evaluate)
+
+    compare = commands.add_parser("compare", allow_abbrev=False,
+                                  help="compare the three routes of Lab 07 (prints JSON)")
+    compare.add_argument("--fee", type=nonnegative_int, required=True,
+                         help="delivery fee (order_fixed_cost), integer >= 0")
+    compare.add_argument("--days", type=positive_int, required=True,
+                         help="days of Q-learning per seed, integer >= 1")
+    compare.add_argument("--n-seeds", type=at_least_two, required=True,
+                         help="seeds 0 .. K-1, K >= 2")
+    compare.set_defaults(handler=cmd_compare)
     return parser
 
 
