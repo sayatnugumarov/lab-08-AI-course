@@ -126,8 +126,10 @@ def from_body(body: dict[str, Any]) -> Learner:
 
         agent_rng = np.random.default_rng(0)
         agent_rng.bit_generator.state = body["agent_rng"]
-    except (KeyError, IndexError, TypeError, ValueError, OverflowError) as exc:
-        raise CheckpointError(f"damaged checkpoint: {exc}") from exc
+    except KeyError as exc:
+        raise CheckpointError(f"missing field {exc}") from exc
+    except (IndexError, TypeError, ValueError, OverflowError) as exc:
+        raise CheckpointError(str(exc)) from exc
     return Learner(settings, q, visits.astype(float), env, agent_rng, days_trained=days)
 
 
@@ -186,4 +188,4 @@ def load(path: str | os.PathLike[str]) -> Learner:
     try:
         return from_body(body)
     except CheckpointError as exc:
-        raise CheckpointError(f"{path}: {exc}") from None
+        raise CheckpointError(f"damaged checkpoint {path}: {exc}") from None
