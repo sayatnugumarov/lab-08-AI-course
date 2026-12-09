@@ -1,0 +1,12 @@
+[project]
+name = "shoplearn"
+version = "1.0.0"
+description = "Lab 08: a Q-learning shop learner that saves, resumes and evaluates"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy==2.5.5"]
+
+[tool.pytest.ini_options]
+# lab08_core.py and shoplearn/ live at the repository root; no install step is needed.
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
