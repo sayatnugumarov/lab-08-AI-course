@@ -8,11 +8,12 @@ traceback, and never with a written ``--out``.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import sys
 from collections.abc import Sequence
 
-from shoplearn import checkpoint
+from shoplearn import checkpoint, evaluation
 from shoplearn.training import (DEFAULT_ALPHA, DEFAULT_EPSILON, DEFAULT_HALF_LIFE, Learner,
                                 Settings)
 
@@ -101,6 +102,13 @@ def cmd_train(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    """Print one JSON object describing the policy saved in the checkpoint."""
+    report = evaluation.evaluate(checkpoint.load(args.file))
+    print(json.dumps(report, allow_nan=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The parser of all three commands."""
     parser = argparse.ArgumentParser(
@@ -125,6 +133,11 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--epsilon", type=epsilon_value, default=None,
                        help=f"exploration in [0, 1] (default {DEFAULT_EPSILON})")
     train.set_defaults(handler=cmd_train)
+
+    evaluate = commands.add_parser("evaluate", allow_abbrev=False,
+                                   help="score the greedy policy of a checkpoint (prints JSON)")
+    evaluate.add_argument("file", metavar="FILE", help="checkpoint written by train")
+    evaluate.set_defaults(handler=cmd_evaluate)
     return parser
 
 
