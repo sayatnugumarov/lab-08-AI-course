@@ -87,14 +87,43 @@ def epsilon_value(text: str) -> float:
 # --- commands ------------------------------------------------------------------------------
 
 
+def _resumed(args: argparse.Namespace) -> Learner:
+    """Load ``--resume`` and check that the settings given on the command line match it.
+
+    ``--fee`` and ``--seed`` are required and must match; ``--alpha``, ``--half-life`` and
+    ``--epsilon`` may be left out (the saved values apply), but if given must match too.
+
+    Raises:
+        CheckpointError: If the checkpoint cannot be used.
+        UsageError: Listing every setting that differs from the checkpoint.
+    """
+    learner = checkpoint.load(args.resume)
+    saved = learner.settings
+    given = {"--fee": (args.fee, saved.fee), "--seed": (args.seed, saved.seed),
+             "--alpha": (args.alpha, saved.alpha),
+             "--half-life": (args.half_life, saved.half_life),
+             "--epsilon": (args.epsilon, saved.epsilon)}
+    wrong = [f"{flag} {value} (checkpoint has {kept})"
+             for flag, (value, kept) in given.items() if value is not None and value != kept]
+    if wrong:
+        raise UsageError(f"settings do not match the checkpoint {args.resume}: "
+                         + ", ".join(wrong))
+    return learner
+
+
 def cmd_train(args: argparse.Namespace) -> int:
-    """Train a new run for ``--days`` days and write the checkpoint to ``--out``."""
-    settings = Settings(
-        fee=args.fee, seed=args.seed,
-        alpha=DEFAULT_ALPHA if args.alpha is None else args.alpha,
-        half_life=DEFAULT_HALF_LIFE if args.half_life is None else args.half_life,
-        epsilon=DEFAULT_EPSILON if args.epsilon is None else args.epsilon)
-    learner = Learner.start(settings)
+    """Train for ``--days`` days, from scratch or from ``--resume``, and write ``--out``.
+
+    Nothing is written unless every check has passed and training has finished.
+    """
+    if args.resume is not None:
+        learner = _resumed(args)
+    else:
+        learner = Learner.start(Settings(
+            fee=args.fee, seed=args.seed,
+            alpha=DEFAULT_ALPHA if args.alpha is None else args.alpha,
+            half_life=DEFAULT_HALF_LIFE if args.half_life is None else args.half_life,
+            epsilon=DEFAULT_EPSILON if args.epsilon is None else args.epsilon))
     learner.train(args.days)
     checkpoint.save(learner, args.out)
     print(f"trained {args.days} days ({learner.days_trained} in total), "
@@ -139,14 +168,19 @@ def build_parser() -> argparse.ArgumentParser:
                        help="days to train in this run, integer >= 1")
     train.add_argument("--seed", type=nonnegative_int, required=True,
                        help="seed of the run, integer >= 0")
-    train.add_argument("--out", required=True, metavar="FILE", help="checkpoint to write")
+    train.add_argument("--out", required=True, metavar="FILE",
+                       help="checkpoint to write (may be the --resume file)")
+    train.add_argument("--resume", metavar="FILE", default=None,
+                       help="continue from this checkpoint; --fee and --seed must match it")
     train.add_argument("--alpha", type=alpha_value, default=None,
-                       help=f"first step size in (0, 1] (default {DEFAULT_ALPHA})")
+                       help=f"first step size in (0, 1] (default {DEFAULT_ALPHA}; "
+                            "with --resume the saved value)")
     train.add_argument("--half-life", type=half_life_value, default=None,
                        help=f"step-size half-life in visits, > 0 or inf "
                             f"(default {DEFAULT_HALF_LIFE:g})")
     train.add_argument("--epsilon", type=epsilon_value, default=None,
-                       help=f"exploration in [0, 1] (default {DEFAULT_EPSILON})")
+                       help=f"exploration in [0, 1] (default {DEFAULT_EPSILON}; "
+                            "with --resume the saved value)")
     train.set_defaults(handler=cmd_train)
 
     evaluate = commands.add_parser("evaluate", allow_abbrev=False,
